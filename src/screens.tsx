@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ClientMsg, PlayerView, TableView } from "../shared/types";
+import { TableCanvas } from "./TableCanvas";
+import type { SeatAnchor } from "./three/tableScene";
 
 const SUIT: Record<string, string> = { s: "♠", h: "♥", d: "♦", c: "♣" };
-
-const SLOTS = [
-  { left: "50%", top: "91%" },
-  { left: "8%", top: "70%" },
-  { left: "11%", top: "27%" },
-  { left: "50%", top: "7%" },
-  { left: "89%", top: "27%" },
-  { left: "92%", top: "70%" },
-];
 
 function money(value: number): string {
   return value.toLocaleString("en-US");
@@ -107,18 +100,19 @@ function statusLine(state: TableView, turnLeft: number | null): string {
 
 function Seat({
   player,
-  slot,
   turn,
   won,
   seconds,
+  hero,
+  bind,
 }: {
   player: PlayerView;
-  slot: number;
   turn: boolean;
   won: boolean;
   seconds: number | null;
+  hero: boolean;
+  bind: (id: string, node: HTMLDivElement | null) => void;
 }) {
-  const place = SLOTS[slot] ?? SLOTS[0];
   const flash = useFlash(player.stack);
   const badge = player.departing
     ? "Left"
@@ -132,7 +126,10 @@ function Seat({
             ? "All-in"
             : null;
   return (
-    <div className={`seat slot-${slot} ${turn ? "turn" : ""} ${player.folded ? "folded" : ""} ${won ? "won" : ""}`} style={place}>
+    <div
+      ref={(node) => bind(player.id, node)}
+      className={`seat ${hero ? "hero" : ""} ${turn ? "turn" : ""} ${player.folded ? "folded" : ""} ${won ? "won" : ""}`}
+    >
       {player.streetBet > 0 && (
         <div className="bet">
           <Chip amount={player.streetBet} />
@@ -316,7 +313,6 @@ export function Room({
   reconnecting?: boolean;
 }) {
   const me = state.players.find((player) => player.id === state.youId);
-  const heroSeat = me?.seat ?? 0;
   const flash = useFlash(me?.stack ?? 0);
   const endRef = useRef<HTMLDivElement | null>(null);
   const turnLeft = state.turnMs == null ? null : Math.max(0, state.turnMs - elapsed);
@@ -327,13 +323,42 @@ export function Room({
   const street = state.players.reduce((sum, player) => sum + player.streetBet, 0);
   const total = state.pot + street;
   const winners = new Set((state.result?.awards ?? []).map((award) => award.id));
+  const seatNodes = useRef(new Map<string, HTMLDivElement>());
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [state.log.length, state.handNumber]);
 
+  function bindSeat(id: string, node: HTMLDivElement | null) {
+    if (node) seatNodes.current.set(id, node);
+    else seatNodes.current.delete(id);
+  }
+
+  function placeSeats(anchors: SeatAnchor[]) {
+    for (const anchor of anchors) {
+      const node = seatNodes.current.get(anchor.id);
+      if (!node) continue;
+      node.style.transform = `translate(${anchor.x}px, ${anchor.y}px) translate(-50%, -50%)`;
+      node.style.visibility = anchor.visible ? "visible" : "hidden";
+    }
+  }
+
   return (
     <div className="app">
+      <TableCanvas state={state} onAnchors={placeSeats} />
+      <div className="seat-layer">
+        {state.players.map((player) => (
+          <Seat
+            key={player.id}
+            player={player}
+            turn={player.id === state.toActId}
+            won={winners.has(player.id)}
+            seconds={player.id === state.toActId && turnLeft != null ? Math.max(0, Math.ceil(turnLeft / 1000)) : null}
+            hero={player.id === state.youId}
+            bind={bindSeat}
+          />
+        ))}
+      </div>
       <header className="topbar">
         <div className="brand">Foldy</div>
         <div className="code">{state.tableId}</div>
@@ -348,69 +373,45 @@ export function Room({
       {reconnecting && <div className="reconnect">Reconnecting…</div>}
       <div className="layout">
         <div className="stage">
-          <div className="scene">
-            <div className="floor" />
-            <div className="felt">
-              <div className="board">
-                {state.phase === "lobby" ? (
-                  <div className="lobby-copy">
-                    <p>{state.players.length < 2 ? "Send the link, then deal." : "Ready when you are."}</p>
-                    <Invite tableId={state.tableId} />
+          <div className="board-hud">
+            {state.phase === "lobby" ? (
+              <div className="lobby-copy">
+                <p>{state.players.length < 2 ? "Send the link, then deal." : "Ready when you are."}</p>
+                <Invite tableId={state.tableId} />
+              </div>
+            ) : (
+              <>
+                <div className="pot">
+                  <span>Pot</span>
+                  <strong>{money(total)}</strong>
+                </div>
+                <p className="status-line" aria-live="polite">
+                  {statusLine(state, turnLeft)}
+                </p>
+                {state.result && (
+                  <div className="banner">
+                    <strong>{state.result.title}</strong>
+                    {state.result.detail && <span>{state.result.detail}</span>}
                   </div>
-                ) : (
-                  <>
-                    <div className="pot">
-                      <span>Pot</span>
-                      <strong>{money(total)}</strong>
-                    </div>
-                    <div className="board-cards">
-                      {Array.from({ length: 5 }, (_, index) =>
-                        state.community[index] ? (
-                          <CardFace key={`${state.community[index]}-${index}`} card={state.community[index]} />
-                        ) : (
-                          <div key={`empty-${index}`} className="card ghost md" />
-                        ),
-                      )}
-                    </div>
-                    <p className="status-line" aria-live="polite">
-                      {statusLine(state, turnLeft)}
-                    </p>
-                    {state.result && (
-                      <div className="banner">
-                        <strong>{state.result.title}</strong>
-                        {state.result.detail && <span>{state.result.detail}</span>}
-                      </div>
-                    )}
-                  </>
                 )}
-                {between && (
-                  <div className="deal-row">
-                    {host ? (
-                      <button
-                        type="button"
-                        className="btn brass"
-                        disabled={state.players.filter((player) => player.connected && !player.sittingOut && player.stack > 0).length < 2}
-                        onClick={() => send({ type: "deal" })}
-                      >
-                        {state.phase === "lobby" ? "Deal" : autoSecs != null ? `Deal now · ${autoSecs}s` : "Deal"}
-                      </button>
-                    ) : (
-                      <p className="quiet">{autoSecs != null ? `Next hand in ${autoSecs}s` : "Waiting for the host to deal."}</p>
-                    )}
-                  </div>
+              </>
+            )}
+            {between && (
+              <div className="deal-row">
+                {host ? (
+                  <button
+                    type="button"
+                    className="btn brass"
+                    disabled={state.players.filter((player) => player.connected && !player.sittingOut && player.stack > 0).length < 2}
+                    onClick={() => send({ type: "deal" })}
+                  >
+                    {state.phase === "lobby" ? "Deal" : autoSecs != null ? `Deal now · ${autoSecs}s` : "Deal"}
+                  </button>
+                ) : (
+                  <p className="quiet">{autoSecs != null ? `Next hand in ${autoSecs}s` : "Waiting for the host to deal."}</p>
                 )}
               </div>
-            </div>
-            {state.players.map((player) => (
-              <Seat
-                key={player.id}
-                player={player}
-                slot={(player.seat - heroSeat + 6) % 6}
-                turn={player.id === state.toActId}
-                won={winners.has(player.id)}
-                seconds={player.id === state.toActId && turnLeft != null ? Math.max(0, Math.ceil(turnLeft / 1000)) : null}
-              />
-            ))}
+            )}
           </div>
         </div>
         <aside className="side">
@@ -475,6 +476,7 @@ export function Welcome({
   const [name, setName] = useState(initialName);
   return (
     <main className="gate">
+      <TableCanvas state={null} />
       <div className="gate-card">
         <p className="eyebrow">Texas Hold'em</p>
         <h1>Foldy</h1>
@@ -520,6 +522,7 @@ export function JoinScreen({
   const [name, setName] = useState(initialName);
   return (
     <main className="gate">
+      <TableCanvas state={null} />
       <div className="gate-card">
         <p className="eyebrow">Table {tableId}</p>
         <h1>Pull up a chair</h1>
