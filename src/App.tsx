@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { loadSeat, savedName, useGame } from "./useGame";
 import { JoinScreen, Room, Welcome } from "./screens";
+import { TableCanvas } from "./TableCanvas";
 
 function tableFromPath(): string | null {
   const match = location.pathname.match(/^\/t\/([A-Za-z0-9]{4,8})\/?$/);
@@ -57,6 +58,7 @@ export function App() {
       )}
       {tableId && !game.state && loadSeat(tableId) && (
         <main className="gate">
+          <TableCanvas state={null} />
           <div className="gate-card">
             <p className="eyebrow">Table {tableId}</p>
             <h1>Sitting down…</h1>

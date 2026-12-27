@@ -21,9 +21,7 @@ html, body, #root { min-height: 100%; }
 
 body {
   margin: 0;
-  background:
-    radial-gradient(900px 520px at 50% 42%, rgba(28, 92, 58, 0.28), transparent 62%),
-    radial-gradient(1200px 800px at 50% 20%, #2a241c 0%, var(--bg) 58%, #0c0b09 100%);
+  background: #100e0c;
   color: var(--ink);
   font-family: var(--sans);
   font-weight: 360;
@@ -71,20 +69,37 @@ h1, .brand, .pot strong, .you-stack, .code {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 
+.table-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.table-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .gate {
+  position: relative;
   min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 2rem 1.2rem;
+  overflow: hidden;
 }
 
 .gate-card {
+  position: relative;
+  z-index: 2;
   width: min(440px, 100%);
   padding: 2.4rem 2.1rem 1.8rem;
-  background: rgba(20, 17, 14, 0.72);
+  background: rgba(20, 17, 14, 0.78);
   border: 1px solid var(--line);
   border-radius: 28px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(16px);
 }
 
 .eyebrow {
@@ -122,13 +137,22 @@ input:focus, select:focus { border-color: rgba(224, 196, 138, 0.7); }
 
 .fine a { color: var(--brass); }
 
-.app { min-height: 100dvh; display: flex; flex-direction: column; }
+.app {
+  position: relative;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 
 .topbar {
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 0.8rem;
   padding: 0.85rem 1.2rem;
+  background: linear-gradient(180deg, rgba(16, 14, 12, 0.82), rgba(16, 14, 12, 0));
 }
 
 .brand { font-size: 1.7rem; }
@@ -143,6 +167,8 @@ input:focus, select:focus { border-color: rgba(224, 196, 138, 0.7); }
 }
 
 .reconnect {
+  position: relative;
+  z-index: 4;
   text-align: center;
   color: var(--brass);
   font-size: 0.85rem;
@@ -150,6 +176,8 @@ input:focus, select:focus { border-color: rgba(224, 196, 138, 0.7); }
 }
 
 .layout {
+  position: relative;
+  z-index: 2;
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
@@ -160,58 +188,32 @@ input:focus, select:focus { border-color: rgba(224, 196, 138, 0.7); }
   padding: 0 1rem 0.8rem;
   min-height: 0;
   align-items: start;
+  pointer-events: none;
 }
 
 .stage { grid-area: stage; }
-.side { grid-area: side; align-self: stretch; }
-.dock { grid-area: dock; }
+.side { grid-area: side; align-self: stretch; pointer-events: auto; }
+.dock { grid-area: dock; pointer-events: auto; }
 
-.scene {
+.stage {
   position: relative;
   height: min(640px, 68vh);
   min-height: 460px;
-  perspective: 1400px;
-  perspective-origin: 50% 36%;
 }
 
-.floor {
+.board-hud {
   position: absolute;
-  left: 18%;
-  right: 18%;
-  bottom: 8%;
-  height: 70px;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.45), transparent 70%);
-  filter: blur(4px);
-}
-
-.felt {
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  top: 12%;
-  bottom: 14%;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 50% 38%, rgba(255, 255, 255, 0.08), transparent 36%),
-    radial-gradient(ellipse at 50% 50%, #1f7a4c 0%, #146143 58%, #0c3a28 100%);
-  box-shadow:
-    0 28px 50px rgba(0, 0, 0, 0.38),
-    inset 0 0 0 12px #5c4328,
-    inset 0 0 0 16px #e0c48a,
-    inset 0 0 0 18px #3a2918,
-    inset 0 20px 50px rgba(0, 0, 0, 0.28);
-  transform: rotateX(14deg);
-  display: grid;
-  place-items: center;
-}
-
-.board {
+  left: 50%;
+  top: 16%;
+  transform: translate(-50%, 0);
   width: min(420px, 84%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   text-align: center;
+  pointer-events: auto;
+  z-index: 3;
 }
 
 .pot span, .status-line, .side-label {
@@ -297,15 +299,29 @@ input:focus, select:focus { border-color: rgba(224, 196, 138, 0.7); }
 .lobby-copy .invite { margin-left: 0; }
 .lobby-copy .invite input { width: min(280px, 60vw); }
 
+.seat-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
 .seat {
   position: absolute;
+  left: 0;
+  top: 0;
   transform: translate(-50%, -50%);
   width: 148px;
   display: grid;
   justify-items: center;
   gap: 0.28rem;
-  z-index: 2;
+  z-index: 3;
+  pointer-events: none;
 }
+
+.seat .mini-cards { display: none; }
+.seat.hero .plate { display: none; }
+.seat.hero { width: auto; }
 
 .plate {
   width: 100%;
@@ -355,7 +371,11 @@ input:focus, select:focus { border-color: rgba(224, 196, 138, 0.7); }
   flex-direction: column;
   gap: 0.8rem;
   min-height: 0;
-  padding: 0.4rem 0.2rem 0.6rem;
+  padding: 0.7rem 0.75rem 0.8rem;
+  background: rgba(16, 14, 12, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  backdrop-filter: blur(12px);
 }
 
 .log {
@@ -380,7 +400,11 @@ input:focus, select:focus { border-color: rgba(224, 196, 138, 0.7); }
   display: flex;
   align-items: flex-end;
   gap: 1rem;
-  padding: 0.2rem 0.2rem 0.2rem;
+  padding: 0.7rem 0.8rem;
+  background: rgba(16, 14, 12, 0.78);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  backdrop-filter: blur(12px);
 }
 
 .you { display: grid; gap: 0.15rem; min-width: 140px; }
@@ -427,22 +451,26 @@ input[type="range"] { padding: 0; accent-color: var(--brass); }
       "dock"
       "side";
   }
-  .topbar { flex-wrap: wrap; }
-  .invite { margin-left: 0; width: 100%; }
-  .invite input { width: 100%; }
-  .scene { height: 480px; min-height: 420px; }
-  .seat { width: 116px; }
+  .topbar { flex-wrap: wrap; padding: 0.55rem 0.8rem; }
+  .topbar .invite { display: none; }
+  .brand { font-size: 1.35rem; }
+  .layout {
+    grid-template-rows: minmax(220px, 1fr) auto minmax(0, 22vh);
+    overflow: hidden;
+  }
+  .stage { height: auto; min-height: 220px; }
+  .seat { width: 108px; }
+  .seat.hero { display: none; }
+  .board-hud { top: 42%; width: min(320px, 90%); }
   .dock {
-    position: sticky;
-    bottom: 0;
+    position: relative;
     z-index: 6;
     flex-wrap: wrap;
-    padding: 0.7rem 0.2rem 0.8rem;
+    padding: 0.7rem 0.8rem 0.8rem;
     background: rgba(16, 14, 12, 0.94);
-    border-top: 1px solid var(--line);
-    backdrop-filter: blur(10px);
   }
   .actions { margin-left: 0; width: 100%; }
-  .felt { left: 12%; right: 12%; top: 10%; bottom: 12%; }
-  .log { max-height: 220px; }
+  .log { max-height: 12vh; }
+  .side { background: rgba(16, 14, 12, 0.9); max-height: 22vh; overflow: auto; }
+  .hole .card.lg { --cw: 56px; --ch: 78px; }
 }
